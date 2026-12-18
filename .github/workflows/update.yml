@@ -136,10 +136,12 @@ jobs:
           git push
       # Chocolatey and the AUR need an account of the maintainer: without the secret the step is skipped.
       - name: Push to Chocolatey
+        continue-on-error: true   # an account problem must not hold back the apt repository
         if: env.CHOCO_API_KEY != ''
         env: { CHOCO_API_KEY: "${{ secrets.CHOCO_API_KEY }}" }
         run: dotnet nuget push "dist/keyshroud.$VERSION.nupkg" --source https://push.chocolatey.org/ --api-key "$CHOCO_API_KEY" --skip-duplicate
       - name: Push to the AUR
+        continue-on-error: true   # an account problem must not hold back the apt repository
         if: env.AUR_SSH_KEY != ''
         env: { AUR_SSH_KEY: "${{ secrets.AUR_SSH_KEY }}" }
         run: |
