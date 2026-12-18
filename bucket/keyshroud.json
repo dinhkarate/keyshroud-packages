@@ -1,0 +1,25 @@
+{
+    "version": "0.16.1",
+    "description": "Let AI coding agents use your secrets without ever seeing them",
+    "homepage": "https://keyshroud.dev",
+    "license": "MIT",
+    "notes": "keyshroud runs on Node.js 18.19 or newer. Without it: scoop install nodejs-lts",
+    "suggest": {
+        "Node.js": [
+            "nodejs-lts",
+            "nodejs"
+        ]
+    },
+    "url": "https://registry.npmjs.org/keyshroud/-/keyshroud-0.16.1.tgz",
+    "hash": "38e5818d50b54df46091d7e202c9ebcce00cb8e7cdc18ffdb8b21789006093d2",
+    "extract_dir": "package",
+    "pre_install": "Set-Content -Path \"$dir\\keyshroud.cmd\" -Value '@node \"%~dp0dist\\cli.js\" %*' -Encoding Ascii",
+    "bin": "keyshroud.cmd",
+    "checkver": {
+        "url": "https://registry.npmjs.org/keyshroud/latest",
+        "jsonpath": "$.version"
+    },
+    "autoupdate": {
+        "url": "https://registry.npmjs.org/keyshroud/-/keyshroud-$version.tgz"
+    }
+}

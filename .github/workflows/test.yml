@@ -1,0 +1,58 @@
+name: Test
+# Installs keyshroud from the definitions in this repository, the way a user would.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_run: { workflows: [Update], types: [completed] }
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - run: |
+          test "$(nix run . -- --version)" = "$(cat VERSION)"
+          nix run . -- status </dev/null
+          nix flake check
+  aur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          docker run --rm -v "$PWD/aur:/aur:ro" archlinux:latest bash -ec '
+            pacman -Sy --noconfirm --needed base-devel nodejs >/dev/null
+            useradd -m build && cp -r /aur /home/build/keyshroud && chown -R build /home/build/keyshroud
+            cd /home/build/keyshroud
+            su build -c "makepkg --printsrcinfo" | diff - .SRCINFO
+            su build -c "makepkg -f" >/dev/null
+            pacman -U --noconfirm keyshroud-*.pkg.tar.zst >/dev/null
+            keyshroud --version
+            keyshroud status </dev/null'
+  scoop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest -UseBasicParsing get.scoop.sh -OutFile install-scoop.ps1
+          .\install-scoop.ps1 -RunAsAdmin
+          $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+          scoop install .\bucket\keyshroud.json
+          if ($LASTEXITCODE) { throw "scoop install failed" }
+          $got = keyshroud --version
+          if ($got -ne (Get-Content VERSION)) { throw "keyshroud --version printed '$got'" }
+          keyshroud status
+          if ($LASTEXITCODE) { throw "keyshroud status exited $LASTEXITCODE" }
+  winget:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: pwsh
+        run: |
+          $dir = "winget\manifests\d\dinhkarate\keyshroud\$(Get-Content VERSION)"
+          if (-not (Test-Path $dir)) { Write-Host "no manifest yet"; exit 0 }
+          winget validate --manifest $dir
+          if ($LASTEXITCODE) { throw "winget validate failed" }

@@ -1,0 +1,23 @@
+# Maintainer: dinhkarate <dinhkarate at users dot noreply dot github dot com>
+pkgname=keyshroud
+pkgver=0.16.1
+pkgrel=1
+pkgdesc="Let AI coding agents use your secrets without ever seeing them"
+arch=('any')
+url="https://keyshroud.dev"
+license=('MIT')
+depends=('nodejs>=18.19')
+optdepends=('libsecret: keep the vault key in the desktop keyring'
+            'bitwarden-cli: Vaultwarden or Bitwarden as the vault')
+source=("$pkgname-$pkgver.tgz::https://registry.npmjs.org/$pkgname/-/$pkgname-$pkgver.tgz")
+noextract=("$pkgname-$pkgver.tgz")
+sha256sums=('38e5818d50b54df46091d7e202c9ebcce00cb8e7cdc18ffdb8b21789006093d2')
+
+package() {
+  install -d "$pkgdir/usr/lib/$pkgname" "$pkgdir/usr/bin"
+  tar -xzf "$srcdir/$pkgname-$pkgver.tgz" -C "$pkgdir/usr/lib/$pkgname" --strip-components=1 --no-same-owner
+  chmod -R u=rwX,go=rX "$pkgdir/usr/lib/$pkgname"
+  chmod 755 "$pkgdir/usr/lib/$pkgname/dist/cli.js"
+  ln -s "../lib/$pkgname/dist/cli.js" "$pkgdir/usr/bin/$pkgname"
+  install -Dm644 "$pkgdir/usr/lib/$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,195 @@
+name: Update
+# Follows the npm releases of keyshroud: a new version gets a .deb, a Windows installer and a
+# Chocolatey package (attached to a release here), the package definitions in this repository are
+# pointed at it, and the apt repository on GitHub Pages is rebuilt.
+on:
+  schedule: [{ cron: "41 */6 * * *" }]
+  workflow_dispatch:
+    inputs:
+      force: { description: "Build again for the version that is already released here", type: boolean, default: false }
+permissions:
+  contents: read
+concurrency: { group: update, cancel-in-progress: false }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - id: v
+        run: |
+          version=$(npm view keyshroud version)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          build=true
+          if [ "$FORCE" != "true" ] && gh release view "v$version" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then build=false; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+
+  windows:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Unpack the npm tarball
+        shell: bash
+        run: |
+          curl -fsSL -o keyshroud.tgz "https://registry.npmjs.org/keyshroud/-/keyshroud-$VERSION.tgz"
+          mkdir windows/package
+          tar -xzf keyshroud.tgz -C windows/package --strip-components=1
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { throw "Inno Setup did not install" } }
+          & $iscc "/DVersion=$env:VERSION" windows\keyshroud.iss
+          if ($LASTEXITCODE) { throw "iscc failed" }
+      - name: Install it, run it, remove it
+        shell: pwsh
+        run: |
+          $setup = "windows\out\keyshroud-$env:VERSION-setup.exe"
+          $p = Start-Process -Wait -PassThru $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-'
+          if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
+          $bin = "$env:LOCALAPPDATA\Programs\keyshroud\bin"
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ($userPath -notlike "*$bin*") { throw "the user PATH does not hold $bin" }
+          $got = & "$bin\keyshroud.cmd" --version
+          if ($got -ne $env:VERSION) { throw "keyshroud --version printed '$got'" }
+          & "$bin\keyshroud.cmd" status
+          if ($LASTEXITCODE) { throw "keyshroud status exited $LASTEXITCODE" }
+          $p = Start-Process -Wait -PassThru "$env:LOCALAPPDATA\Programs\keyshroud\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if ($p.ExitCode) { throw "uninstall exited $($p.ExitCode)" }
+          Start-Sleep -Seconds 3
+          if (Test-Path "$bin\keyshroud.cmd") { throw "uninstall left keyshroud.cmd behind" }
+          if ([Environment]::GetEnvironmentVariable('Path', 'User') -like "*$bin*") { throw "uninstall left the PATH entry behind" }
+      - name: Chocolatey package (the installer is inside it)
+        shell: pwsh
+        run: |
+          $setup = "windows\out\keyshroud-$env:VERSION-setup.exe"
+          Copy-Item $setup choco\tools\keyshroud-setup.exe
+          $sha = (Get-FileHash $setup -Algorithm SHA256).Hash
+          (Get-Content choco\tools\VERIFICATION.txt) -creplace '@SHA256@', $sha -creplace 'VERSION', $env:VERSION | Set-Content choco\tools\VERIFICATION.txt
+          (Get-Content choco\keyshroud.nuspec) -replace '<version>.*</version>', "<version>$env:VERSION</version>" | Set-Content choco\keyshroud.nuspec
+          choco pack choco\keyshroud.nuspec --outputdirectory windows\out
+          if ($LASTEXITCODE) { throw "choco pack failed" }
+      - name: Install the Chocolatey package and run it
+        shell: pwsh
+        run: |
+          choco install keyshroud --version $env:VERSION --source "$PWD\windows\out;https://community.chocolatey.org/api/v2/" -y --no-progress
+          if ($LASTEXITCODE) { throw "choco install failed" }
+          $got = & "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.cmd" --version
+          if ($got -ne $env:VERSION) { throw "keyshroud --version printed '$got'" }
+          choco uninstall keyshroud -y --no-progress
+          if ($LASTEXITCODE) { throw "choco uninstall failed" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            windows/out/*.exe
+            windows/out/*.nupkg
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: windows, path: dist }
+      - name: Build the .deb and install it on Debian
+        run: |
+          deb/build.sh "$VERSION" dist
+          docker run --rm -v "$PWD/dist:/d:ro" debian:12 sh -ec "
+            apt-get update -qq && apt-get install -y -qq /d/keyshroud_${VERSION}_all.deb >/dev/null
+            test \"\$(keyshroud --version)\" = '$VERSION'
+            keyshroud status </dev/null"
+      - name: Point the package definitions at this version
+        run: |
+          scripts/update.sh "$VERSION" "$(sha256sum "dist/keyshroud-$VERSION-setup.exe" | cut -d' ' -f1)"
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: Release the files
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            gh release upload "v$VERSION" dist/* --clobber
+          else
+            gh release create "v$VERSION" dist/* --title "keyshroud $VERSION" \
+              --notes "Packages of [keyshroud $VERSION](https://github.com/dinhkarate/keyshroud/releases/tag/v$VERSION), built from its npm tarball. What changed: [CHANGELOG](https://github.com/dinhkarate/keyshroud/blob/main/CHANGELOG.md)."
+          fi
+      - name: Commit the package definitions
+        run: |
+          git add -A VERSION nix bucket aur choco/keyshroud.nuspec winget
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "keyshroud $VERSION"
+          git push
+      # Chocolatey and the AUR need an account of the maintainer: without the secret the step is skipped.
+      - name: Push to Chocolatey
+        if: env.CHOCO_API_KEY != ''
+        env: { CHOCO_API_KEY: "${{ secrets.CHOCO_API_KEY }}" }
+        run: dotnet nuget push "dist/keyshroud.$VERSION.nupkg" --source https://push.chocolatey.org/ --api-key "$CHOCO_API_KEY" --skip-duplicate
+      - name: Push to the AUR
+        if: env.AUR_SSH_KEY != ''
+        env: { AUR_SSH_KEY: "${{ secrets.AUR_SSH_KEY }}" }
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
+          printf '%s\n' "aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          git clone -q ssh://aur@aur.archlinux.org/keyshroud.git aur-repo
+          cp aur/PKGBUILD aur/.SRCINFO aur-repo/
+          cd aur-repo
+          git add PKGBUILD .SRCINFO
+          git diff --cached --quiet && exit 0
+          git -c user.name=dinhkarate -c user.email=dinhkarate@users.noreply.github.com commit -q -m "keyshroud $VERSION"
+          git push -q origin HEAD:master
+
+  # The apt repository is rebuilt from the latest release on every run, so a changed page or key
+  # goes out without a new version.
+  apt:
+    needs: [plan, publish]
+    if: always() && (needs.publish.result == 'success' || needs.publish.result == 'skipped') && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      APT_GPG_KEY: ${{ secrets.APT_GPG_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the signed repository
+        run: |
+          test -n "$APT_GPG_KEY"
+          printf '%s\n' "$APT_GPG_KEY" | gpg --batch --quiet --import
+          mkdir debs
+          gh release download "v$VERSION" --pattern '*.deb' --dir debs
+          deb/repo.sh debs public/apt
+          cp pages/index.html public/index.html
+          cp pages/index.html public/apt/index.html
+      - name: Install from it on Ubuntu
+        run: |
+          docker run --rm -v "$PWD/public/apt:/repo:ro" ubuntu:24.04 sh -ec "
+            cp /repo/keyshroud.gpg /usr/share/keyrings/keyshroud.gpg
+            echo 'deb [signed-by=/usr/share/keyrings/keyshroud.gpg] file:///repo stable main' > /etc/apt/sources.list.d/keyshroud.list
+            apt-get update -qq && apt-get install -y -qq keyshroud >/dev/null
+            test \"\$(keyshroud --version)\" = '$VERSION'"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with: { path: public }
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

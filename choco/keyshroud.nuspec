@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>keyshroud</id>
+    <version>0.16.1</version>
+    <title>keyshroud</title>
+    <authors>dinhkarate</authors>
+    <owners>dinhkarate</owners>
+    <projectUrl>https://keyshroud.dev</projectUrl>
+    <projectSourceUrl>https://github.com/dinhkarate/keyshroud</projectSourceUrl>
+    <packageSourceUrl>https://github.com/dinhkarate/keyshroud-packages</packageSourceUrl>
+    <docsUrl>https://keyshroud.dev/docs/</docsUrl>
+    <bugTrackerUrl>https://github.com/dinhkarate/keyshroud/issues</bugTrackerUrl>
+    <licenseUrl>https://github.com/dinhkarate/keyshroud/blob/main/LICENSE</licenseUrl>
+    <releaseNotes>https://github.com/dinhkarate/keyshroud/blob/main/CHANGELOG.md</releaseNotes>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>keyshroud secrets ai-agents mcp claude-code vaultwarden bitwarden cli foss</tags>
+    <summary>Let AI coding agents use your secrets without ever seeing them</summary>
+    <description><![CDATA[keyshroud keeps API keys in an encrypted local vault (or Vaultwarden, or the secret manager a team already runs) and injects them into the commands an AI coding agent runs. Any secret value that shows up in tool output is replaced with `<redacted:NAME>` before the model reads it.
+
+Works with Claude Code, Codex, Cursor, Cline, OpenCode, Gemini CLI, pi and MCP clients.
+
+This package installs the same files as `npm install -g keyshroud` for the current user and puts `keyshroud` on the PATH. It runs on Node.js (installed as a dependency).
+
+Get started: `keyshroud add --env GH_TOKEN --item "GitHub token"`, then `keyshroud run -- gh auth status`. Docs: https://keyshroud.dev/docs/]]></description>
+    <dependencies>
+      <dependency id="nodejs-lts" version="18.19.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

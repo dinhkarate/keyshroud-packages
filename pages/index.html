@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keyshroud apt repository</title>
+<style>
+  body { font: 16px/1.6 system-ui, sans-serif; max-width: 46rem; margin: 3rem auto; padding: 0 1rem; color: #1c1c1f; }
+  pre { background: #f3f3f6; padding: 1rem; overflow-x: auto; border-radius: 8px; font-size: 14px; }
+  a { color: #5b4bdb; }
+</style>
+<h1>keyshroud apt repository</h1>
+<p>Debian and Ubuntu packages of <a href="https://keyshroud.dev">keyshroud</a>, signed, rebuilt from each npm release.
+Needs Node.js 18.19 or newer from your distribution (Debian 12, Ubuntu 24.04) or from NodeSource.</p>
+<pre>curl -fsSL https://dinhkarate.github.io/keyshroud-packages/apt/keyshroud.gpg | sudo tee /usr/share/keyrings/keyshroud.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/keyshroud.gpg] https://dinhkarate.github.io/keyshroud-packages/apt stable main" | sudo tee /etc/apt/sources.list.d/keyshroud.list
+sudo apt update &amp;&amp; sudo apt install keyshroud</pre>
+<p>Signing key fingerprint: <code>15EC 0985 4D0A 7461 2D22  C3F2 91A7 BAFB 6A68 9DC8</code></p>
+<p>Other ways to install (Homebrew, Scoop, winget, Chocolatey, AUR, Nix): <a href="https://github.com/dinhkarate/keyshroud-packages#readme">dinhkarate/keyshroud-packages</a>.</p>
+</html>

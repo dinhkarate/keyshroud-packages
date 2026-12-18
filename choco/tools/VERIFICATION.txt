@@ -1,0 +1,17 @@
+VERIFICATION
+Verification is intended to assist the Chocolatey moderators and community
+in verifying that this package's contents are trustworthy.
+
+The package is published by the author of keyshroud (dinhkarate).
+
+tools\keyshroud-setup.exe is the installer attached to the release of the same
+version at https://github.com/dinhkarate/keyshroud-packages/releases
+(keyshroud-VERSION-setup.exe). To verify it:
+
+1. Download keyshroud-VERSION-setup.exe from that release.
+2. Compare checksums: Get-FileHash keyshroud-setup.exe -Algorithm SHA256
+   must print @SHA256@
+
+The installer holds the files of the npm package keyshroud@VERSION
+(https://www.npmjs.com/package/keyshroud) and is built by
+.github/workflows/update.yml of that repository from windows\keyshroud.iss.
