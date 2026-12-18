@@ -54,8 +54,11 @@ jobs:
         run: |
           $dir = "winget\manifests\d\dinhkarate\keyshroud\$(Get-Content VERSION)"
           if (-not (Test-Path $dir)) { Write-Host "no manifest yet"; exit 0 }
-          winget validate --manifest $dir
-          if ($LASTEXITCODE) { throw "winget validate failed" }
+          winget --version
+          $out = winget validate --manifest $dir | Out-String
+          Write-Host $out
+          # A winget older than the manifest schema warns about the schema header; errors fail.
+          if ($out -notmatch 'Manifest validation succeeded' -or $out -match 'Manifest Error') { throw "winget validate failed" }
           winget settings --enable LocalManifestFiles
           winget install --manifest $dir --accept-package-agreements --accept-source-agreements --disable-interactivity
           if ($LASTEXITCODE) { throw "winget install failed" }
