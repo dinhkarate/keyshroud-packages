@@ -48,6 +48,7 @@ jobs:
           if ($LASTEXITCODE) { throw "keyshroud status exited $LASTEXITCODE" }
   winget:
     runs-on: windows-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - shell: pwsh
@@ -60,7 +61,7 @@ jobs:
           # A winget older than the manifest schema warns about the schema header; errors fail.
           if ($out -notmatch 'Manifest validation succeeded' -or $out -match 'Manifest Error') { throw "winget validate failed" }
           winget settings --enable LocalManifestFiles
-          winget install --manifest $dir --accept-package-agreements --accept-source-agreements --disable-interactivity
+          winget install --manifest $dir --skip-dependencies --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
           if ($LASTEXITCODE) { throw "winget install failed" }
           $got = & "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.cmd" --version
           if ($got -ne (Get-Content VERSION)) { throw "keyshroud --version printed '$got'" }
