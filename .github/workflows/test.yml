@@ -56,3 +56,8 @@ jobs:
           if (-not (Test-Path $dir)) { Write-Host "no manifest yet"; exit 0 }
           winget validate --manifest $dir
           if ($LASTEXITCODE) { throw "winget validate failed" }
+          winget settings --enable LocalManifestFiles
+          winget install --manifest $dir --accept-package-agreements --accept-source-agreements --disable-interactivity
+          if ($LASTEXITCODE) { throw "winget install failed" }
+          $got = & "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.cmd" --version
+          if ($got -ne (Get-Content VERSION)) { throw "keyshroud --version printed '$got'" }
