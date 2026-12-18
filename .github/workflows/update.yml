@@ -175,6 +175,7 @@ jobs:
       - name: Build the signed repository
         run: |
           test -n "$APT_GPG_KEY"
+          command -v apt-ftparchive >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils >/dev/null; }
           printf '%s\n' "$APT_GPG_KEY" | gpg --batch --quiet --import
           mkdir debs
           gh release download "v$VERSION" --pattern '*.deb' --dir debs
