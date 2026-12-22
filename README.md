@@ -32,7 +32,7 @@ each release as well.
 ## Windows
 
 The installer and the Scoop package put the npm package's files in your user profile and a
-`keyshroud.cmd` on your PATH; no administrator rights. They do not include Node.js:
+`keyshroud.cmd` on your PATH; no administrator rights. They do not include or install Node.js:
 `winget install OpenJS.NodeJS.LTS` or `scoop install nodejs-lts`. The installer is not code-signed,
 so Windows SmartScreen may ask before running it; its SHA-256 is in `SHA256SUMS` of the release.
 

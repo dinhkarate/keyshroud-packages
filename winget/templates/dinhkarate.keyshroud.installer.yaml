@@ -10,9 +10,6 @@ InstallModes:
 UpgradeBehavior: install
 Commands:
 - keyshroud
-Dependencies:
-  PackageDependencies:
-  - PackageIdentifier: OpenJS.NodeJS.LTS
 ReleaseDate: @DATE@
 Installers:
 - Architecture: x86
