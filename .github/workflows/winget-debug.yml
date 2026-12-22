@@ -1,0 +1,24 @@
+name: winget debug
+# Runs winget install from the manifest with a time limit and prints winget's and the installer's logs.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - shell: pwsh
+        run: |
+          $dir = "winget\manifests\d\dinhkarate\keyshroud\$(Get-Content VERSION)"
+          winget --version
+          winget settings --enable LocalManifestFiles
+          $log = "$env:TEMP\inno.log"
+          $p = Start-Process -PassThru -NoNewWindow winget -ArgumentList "install","--manifest",$dir,"--skip-dependencies","--silent","--accept-package-agreements","--accept-source-agreements","--disable-interactivity","--verbose-logs","--custom","/LOG=$log"
+          if (-not $p.WaitForExit(240000)) { Write-Host "TIMED OUT"; Get-Process | Where-Object { $_.Name -match 'keyshroud|setup|winget|is-' } | Format-Table Id,Name,StartTime; Stop-Process -Id $p.Id -Force }
+          else { Write-Host "winget exit $($p.ExitCode)" }
+          Write-Host "==== inno log"; if (Test-Path $log) { Get-Content $log -Tail 80 }
+          Write-Host "==== winget log"
+          Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 2 | ForEach-Object { Write-Host "-- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          Write-Host "==== installed?"; Test-Path "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.cmd"
