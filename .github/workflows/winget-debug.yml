@@ -11,14 +11,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - shell: pwsh
         run: |
-          $dir = "winget\manifests\d\dinhkarate\keyshroud\$(Get-Content VERSION)"
-          winget --version
+          $v = Get-Content VERSION
+          $dir = "winget\manifests\d\dinhkarate\keyshroud\$v"
           winget settings --enable LocalManifestFiles
-          $log = "$env:TEMP\inno.log"
-          $p = Start-Process -PassThru -NoNewWindow winget -ArgumentList "install","--manifest",$dir,"--skip-dependencies","--silent","--accept-package-agreements","--accept-source-agreements","--disable-interactivity","--verbose-logs","--custom","/LOG=$log"
-          if (-not $p.WaitForExit(240000)) { Write-Host "TIMED OUT"; Get-Process | Where-Object { $_.Name -match 'keyshroud|setup|winget|is-' } | Format-Table Id,Name,StartTime; Stop-Process -Id $p.Id -Force }
-          else { Write-Host "winget exit $($p.ExitCode)" }
-          Write-Host "==== inno log"; if (Test-Path $log) { Get-Content $log -Tail 80 }
-          Write-Host "==== winget log"
-          Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 2 | ForEach-Object { Write-Host "-- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          $diag = "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir"
+          $p = Start-Process -PassThru -NoNewWindow winget -ArgumentList "install","--manifest",$dir,"--skip-dependencies","--silent","--accept-package-agreements","--accept-source-agreements","--disable-interactivity","--verbose-logs"
+          if (-not $p.WaitForExit(90000)) {
+            Write-Host "TIMED OUT"
+            Get-Process | Where-Object { $_.MainWindowTitle -or $_.Name -match 'keyshroud|setup|winget|tmp|consent|smartscreen' } | Format-Table Id,Name,MainWindowTitle,Path -AutoSize | Out-String -Width 300 | Write-Host
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'keyshroud|setup|\.tmp' } | ForEach-Object { Write-Host "PROC $($_.ProcessId) parent=$($_.ParentProcessId) $($_.CommandLine)" }
+            Stop-Process -Id $p.Id -Force
+          } else { Write-Host "winget exit $($p.ExitCode)" }
+          Write-Host "==== diag dir"; Get-ChildItem $diag | Format-Table Name,Length | Out-String | Write-Host
+          Get-ChildItem $diag -Filter "WinGet-dinhkarate*" | ForEach-Object { Write-Host "-- $($_.Name)"; Get-Content $_.FullName -Tail 60 }
+          $exe = Get-ChildItem "$env:TEMP\WinGet" -Recurse -Filter "*.exe" | Select-Object -First 1
+          Write-Host "==== downloaded: $($exe.FullName)"
+          if ($exe) { Get-Content $exe.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue }
           Write-Host "==== installed?"; Test-Path "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.cmd"
+          Write-Host "==== direct run of the same file, with the same switches"
+          if ($exe) {
+            $q = Start-Process -PassThru $exe.FullName -ArgumentList '/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/LOG=$env:TEMP\direct.log"
+            if (-not $q.WaitForExit(60000)) { Write-Host "DIRECT TIMED OUT"; Stop-Process -Id $q.Id -Force } else { Write-Host "direct exit $($q.ExitCode)" }
+            if (Test-Path "$env:TEMP\direct.log") { Get-Content "$env:TEMP\direct.log" -Tail 25 }
+            Test-Path "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.cmd"
+          }
