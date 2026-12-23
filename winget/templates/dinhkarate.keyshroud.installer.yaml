@@ -10,9 +10,10 @@ InstallModes:
 UpgradeBehavior: install
 Commands:
 - keyshroud
+ProductCode: '{6E0B3C0A-6C1B-4E0E-9A57-3D0E4B2C7F51}_is1'
 ReleaseDate: @DATE@
 Installers:
-- Architecture: x86
+- Architecture: neutral
   InstallerUrl: https://github.com/dinhkarate/keyshroud-packages/releases/download/v@VERSION@/keyshroud-@VERSION@-setup.exe
   InstallerSha256: @SHA256@
 ManifestType: installer

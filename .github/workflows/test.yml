@@ -62,5 +62,25 @@ jobs:
           if ($out -notmatch 'Manifest validation succeeded' -or $out -match 'Manifest Error') { throw "winget validate failed" }
           $global:LASTEXITCODE = 0
           # winget install is not run here: it does not finish on a hosted runner. The installer the
-          # manifest points at is installed, run and removed by the Update workflow.
+          # manifest points at is installed directly, with the switches winget uses for Inno Setup.
+          $manifest = Get-Content "$dir\dinhkarate.keyshroud.installer.yaml" -Raw
+          $field = { param($name) if ($manifest -match "(?m)^\s*${name}:\s*'?([^'\r\n]+)'?\s*$") { $Matches[1].Trim() } else { throw "the manifest has no $name" } }
+          $url = & $field 'InstallerUrl'
+          $sha = & $field 'InstallerSha256'
+          $code = & $field 'ProductCode'
+          Invoke-WebRequest -UseBasicParsing $url -OutFile setup.exe
+          if ((Get-FileHash setup.exe -Algorithm SHA256).Hash -ne $sha) { throw "the installer does not have the manifest's hash" }
+          $p = Start-Process -Wait -PassThru .\setup.exe -ArgumentList '/SP-','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
+          # ProductCode must name the uninstall key the installer wrote: winget finds the installed package by it.
+          $uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          if (-not (Test-Path -LiteralPath "$uninstall\$code")) {
+            Get-ChildItem $uninstall | ForEach-Object { Write-Host "uninstall key: $($_.PSChildName)" }
+            throw "no uninstall key named $code"
+          }
+          $entry = Get-ItemProperty -LiteralPath "$uninstall\$code"
+          Write-Host "$code -> $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher)"
+          if ($entry.DisplayName -ne 'keyshroud' -or $entry.DisplayVersion -ne (Get-Content VERSION) -or $entry.Publisher -ne 'dinhkarate') { throw "the uninstall entry does not match the manifest" }
+          $p = Start-Process -Wait -PassThru "$env:LOCALAPPDATA\Programs\keyshroud\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if ($p.ExitCode) { throw "uninstall exited $($p.ExitCode)" }
           exit 0
