@@ -20,6 +20,8 @@ PrivilegesRequired=lowest
 ; Not ArchitecturesInstallIn64BitMode: Setup continues the uninstall log of 0.16.1 and older, whose
 ; Setup was a 32-bit one, only in that mode. Nothing here differs between the two.
 ArchitecturesAllowed=x64compatible
+; What Node.js 26 needs.
+MinVersion=10.0
 ; A running keyshroud.exe is renamed (see [Code]): nothing is asked, closed or killed.
 CloseApplications=no
 DisableProgramGroupPage=yes
