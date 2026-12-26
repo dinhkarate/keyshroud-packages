@@ -157,21 +157,46 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "keyshroud $VERSION"
           git push
-      # Chocolatey and the AUR need an account of the maintainer: without the secret the step is skipped.
-      - name: Push to Chocolatey
-        continue-on-error: true   # an account problem must not hold back the apt repository
+
+  # Chocolatey and the AUR need an account of the maintainer. On every run, so that an account opened
+  # later gets the released version without a new build. Neither holds back the apt repository.
+  accounts:
+    needs: [plan, publish]
+    if: always() && (needs.publish.result == 'success' || needs.publish.result == 'skipped') && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main }   # with the definitions that the publish job has just committed
+      - name: Push the released package to Chocolatey, unless it is there
+        continue-on-error: true
         if: env.CHOCO_API_KEY != ''
         env: { CHOCO_API_KEY: "${{ secrets.CHOCO_API_KEY }}" }
-        run: dotnet nuget push "dist/keyshroud.$VERSION.nupkg" --source https://push.chocolatey.org/ --api-key "$CHOCO_API_KEY" --skip-duplicate
-      - name: Push to the AUR
-        continue-on-error: true   # an account problem must not hold back the apt repository
+        run: |
+          # A version that waits for moderation is there too: pushing it again would start its review over.
+          for url in "https://community.chocolatey.org/packages/keyshroud/$VERSION" "https://community.chocolatey.org/api/v2/Packages(Id='keyshroud',Version='$VERSION')"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$url")
+            [ "$code" = 404 ] || { echo "::notice::Chocolatey answers $code for keyshroud $VERSION: not pushed"; exit 0; }
+          done
+          gh release download "v$VERSION" -p "keyshroud.$VERSION.nupkg"
+          dotnet nuget push "keyshroud.$VERSION.nupkg" --source https://push.chocolatey.org/ --api-key "$CHOCO_API_KEY" --skip-duplicate
+      - name: Push the PKGBUILD to the AUR, unless it is there
+        continue-on-error: true
         if: env.AUR_SSH_KEY != ''
         env: { AUR_SSH_KEY: "${{ secrets.AUR_SSH_KEY }}" }
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
           printf '%s\n' "aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN" > ~/.ssh/known_hosts
-          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes"
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/aur -o IdentitiesOnly=yes -o BatchMode=yes"
+          if ! said=$($GIT_SSH_COMMAND aur@aur.archlinux.org help 2>&1); then
+            case $said in
+              *"Permission denied"*) echo "::notice::no AUR account has this repository's key yet: not pushed"; exit 0 ;;
+              *) printf '%s\n' "$said"; exit 1 ;;
+            esac
+          fi
           git clone -q ssh://aur@aur.archlinux.org/keyshroud.git aur-repo
           cp aur/PKGBUILD aur/.SRCINFO aur-repo/
           cd aur-repo

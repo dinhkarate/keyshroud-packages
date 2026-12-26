@@ -65,7 +65,8 @@ The tarball is checked against the integrity value the npm registry records for 
 releases are published from its repository with npm provenance.
 
 Secrets of this repository: `APT_GPG_KEY` (signs the apt repository), and optionally
-`CHOCO_API_KEY` and `AUR_SSH_KEY`, which make the workflow push to Chocolatey and the AUR.
+`CHOCO_API_KEY` and `AUR_SSH_KEY`: with them every run also puts the released version on Chocolatey
+and the AUR if it is not there yet.
 
 Problems with a package: [open an issue](https://github.com/dinhkarate/keyshroud-packages/issues).
 keyshroud itself: [dinhkarate/keyshroud](https://github.com/dinhkarate/keyshroud).
