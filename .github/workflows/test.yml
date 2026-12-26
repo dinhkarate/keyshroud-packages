@@ -81,6 +81,15 @@ jobs:
           $entry = Get-ItemProperty -LiteralPath "$uninstall\$code"
           Write-Host "$code -> $($entry.DisplayName) $($entry.DisplayVersion) by $($entry.Publisher)"
           if ($entry.DisplayName -ne 'keyshroud' -or $entry.DisplayVersion -ne (Get-Content VERSION) -or $entry.Publisher -ne 'dinhkarate') { throw "the uninstall entry does not match the manifest" }
-          $p = Start-Process -Wait -PassThru "$env:LOCALAPPDATA\Programs\keyshroud\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          # Up to 0.16.1 the installer holds JavaScript and needs Node.js; later ones hold keyshroud.exe.
+          $version = Get-Content VERSION
+          $app = "$env:LOCALAPPDATA\Programs\keyshroud"
+          $isExe = Test-Path "$app\bin\keyshroud.exe"
+          if (-not $isExe -and [version]$version -gt [version]'0.16.1') { throw "$version installed no bin\keyshroud.exe" }
+          if ($isExe) {
+            foreach ($old in 'bin\keyshroud.cmd', 'dist') { if (Test-Path "$app\$old") { throw "installed $old" } }
+            .\windows\check-shells.ps1 -Version $version
+          }
+          $p = Start-Process -Wait -PassThru "$app\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
           if ($p.ExitCode) { throw "uninstall exited $($p.ExitCode)" }
           exit 0

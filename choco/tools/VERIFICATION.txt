@@ -4,14 +4,55 @@ in verifying that this package's contents are trustworthy.
 
 The package is published by the author of keyshroud (dinhkarate).
 
+1. The embedded installer
+
 tools\keyshroud-setup.exe is the installer attached to the release of the same
 version at https://github.com/dinhkarate/keyshroud-packages/releases
-(keyshroud-VERSION-setup.exe). To verify it:
+(keyshroud-VERSION-setup.exe). Download it and compare:
+Get-FileHash keyshroud-setup.exe -Algorithm SHA256 must print
+  @SHA256@
 
-1. Download keyshroud-VERSION-setup.exe from that release.
-2. Compare checksums: Get-FileHash keyshroud-setup.exe -Algorithm SHA256
-   must print @SHA256@
+2. What it installs
 
-The installer holds the files of the npm package keyshroud@VERSION
-(https://www.npmjs.com/package/keyshroud) and is built by
-.github/workflows/update.yml of that repository from windows\keyshroud.iss.
+bin\keyshroud.exe, package.json, src\keyshroud.ico, skills\keyshroud\SKILL.md,
+LICENSE, LICENSE-node.txt (and the uninstaller) in
+%LOCALAPPDATA%\Programs\keyshroud.
+
+keyshroud.exe is a Node.js single executable application
+(https://nodejs.org/api/single-executable-applications.html), SHA-256
+  @EXE_SHA256@
+It is made of two public inputs:
+
+a) The official Node.js @NODE_VERSION@ for win-x64. Its node.exe has SHA-256
+     @NODE_SHA256@
+   which is the win-x64/node.exe line of
+   https://nodejs.org/dist/@NODE_VERSION@/SHASUMS256.txt
+b) The npm package keyshroud@VERSION
+   (https://registry.npmjs.org/keyshroud/-/keyshroud-VERSION.tgz), integrity
+     @TARBALL_INTEGRITY@
+   which is what `npm view keyshroud@VERSION dist.integrity` prints.
+
+The builder is scripts/build-standalone.mjs of
+https://github.com/dinhkarate/keyshroud at tag vVERSION. It bundles dist\ of the
+package into one script, puts it into node.exe, sets the icon and the version
+information and removes node.exe's signature, which no longer matches.
+
+3. Where it was built
+
+By .github/workflows/update.yml of
+https://github.com/dinhkarate/keyshroud-packages on a GitHub-hosted runner.
+The log of that run, which checks a) and b) and prints the hashes above:
+  @RUN_URL@
+
+4. Building it again
+
+On x64 Windows, with Node.js @NODE_VERSION@ on PATH:
+  git clone --branch vVERSION https://github.com/dinhkarate/keyshroud
+  npm pack keyshroud@VERSION
+  mkdir package-dir
+  tar -xzf keyshroud-VERSION.tgz -C package-dir --strip-components=1
+  cd keyshroud
+  npm ci --ignore-scripts
+  node scripts\build-standalone.mjs --package ..\package-dir
+makes standalone\ with the files of 2. A byte-for-byte identical keyshroud.exe
+is not promised; the inputs are the ones above.

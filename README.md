@@ -1,8 +1,9 @@
 # keyshroud packages
 
 Ways to install [keyshroud](https://keyshroud.dev) other than `npm install -g keyshroud`.
-Every package here holds the files of the npm release, unchanged, and runs them on Node.js
-(18.19 or newer). A workflow follows the npm releases, so a new version arrives within a few hours.
+Every package here is made from the npm release. The Windows installer (and the Chocolatey package,
+which holds it) builds it into `keyshroud.exe`; the others hold its files unchanged and run them on
+Node.js (18.19 or newer). A workflow follows the npm releases, so a new version arrives within a few hours.
 
 | System | Install |
 |---|---|
@@ -31,16 +32,30 @@ each release as well.
 
 ## Windows
 
-The installer and the Scoop package put the npm package's files in your user profile and a
-`keyshroud.cmd` on your PATH; no administrator rights. They do not include or install Node.js:
-`winget install OpenJS.NodeJS.LTS` or `scoop install nodejs-lts`. The installer is not code-signed,
-so Windows SmartScreen may ask before running it; its SHA-256 is in `SHA256SUMS` of the release.
+**Installer** (and Chocolatey): `keyshroud.exe`, the npm package built into the official Node.js
+(a [single executable application](https://nodejs.org/api/single-executable-applications.html)), so
+Node.js does not have to be installed. x64-compatible Windows only, installed for your user in
+`%LOCALAPPDATA%\Programs\keyshroud`, on your PATH, without administrator rights. Open a new terminal
+after installing. It works from cmd, PowerShell and Git Bash.
+
+Upgrading does not close a running keyshroud (an MCP server, a lock timer): it keeps running the old
+version until it ends. Uninstalling while one runs leaves `bin\keyshroud.exe` (or a renamed
+`bin\keyshroud-*.old`) behind: close your agents first, or delete the folder afterwards.
+
+The installer is not code-signed, so Windows SmartScreen may ask before running it; its SHA-256 is
+in `SHA256SUMS` of the release.
+
+**Scoop** puts the npm package's files in your user profile and needs Node.js:
+`scoop install nodejs-lts`.
+
+Versions up to 0.16.1 of the installer and the Chocolatey package also need Node.js.
 
 ## How it is kept up to date
 
 `.github/workflows/update.yml` runs every six hours. For a version of keyshroud on npm that has no
-release here, it builds the Windows installer and the Chocolatey package on a Windows runner
-(installing, running and removing both), builds the `.deb` and installs it on Debian, attaches the
+release here, it builds `keyshroud.exe`, the Windows installer and the Chocolatey package on a
+Windows runner (installing, running and removing both, and upgrading the installer from 0.16.1 and
+while keyshroud runs), builds the `.deb` and installs it on Debian, attaches the
 files to a release, runs `scripts/update.sh` to point Nix, Scoop, the PKGBUILD and the winget
 manifest at the new tarball, and rebuilds the signed apt repository on GitHub Pages.
 `.github/workflows/test.yml` then installs from Nix, the PKGBUILD and Scoop.

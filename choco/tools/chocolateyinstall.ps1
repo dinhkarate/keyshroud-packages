@@ -1,4 +1,5 @@
 $ErrorActionPreference = 'Stop'
+if (Get-OSArchitectureWidth -Compare 32) { throw 'keyshroud needs 64-bit Windows.' }
 $toolsDir = Split-Path -Parent $MyInvocation.MyCommand.Definition
 
 $packageArgs = @{

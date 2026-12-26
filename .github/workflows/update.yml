@@ -37,12 +37,37 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Node.js that goes into keyshroud.exe.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, check-latest: true, package-manager-cache: false }
+      - name: keyshroud's build script and smoke test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { repository: dinhkarate/keyshroud, ref: "v${{ needs.plan.outputs.version }}", path: keyshroud, persist-credentials: false }
       - name: Unpack the npm tarball
         shell: bash
         run: |
           curl -fsSL -o keyshroud.tgz "https://registry.npmjs.org/keyshroud/-/keyshroud-$VERSION.tgz"
-          mkdir windows/package
-          tar -xzf keyshroud.tgz -C windows/package --strip-components=1
+          integrity="sha512-$(openssl dgst -sha512 -binary keyshroud.tgz | base64 -w0)"
+          # The registry's own record of the tarball must agree with what was downloaded.
+          test "$integrity" = "$(npm view "keyshroud@$VERSION" dist.integrity)"
+          echo "TARBALL_INTEGRITY=$integrity" >> "$GITHUB_ENV"
+          mkdir npm-package
+          tar -xzf keyshroud.tgz -C npm-package --strip-components=1
+      - name: Build keyshroud.exe
+        shell: pwsh
+        run: |
+          $node = (Get-Command node -CommandType Application | Select-Object -First 1).Source
+          $nodeVersion = node --version
+          # It must be the official node.exe.
+          $nodeSha = (Get-FileHash $node -Algorithm SHA256).Hash.ToLower()
+          Invoke-WebRequest "https://nodejs.org/dist/$nodeVersion/SHASUMS256.txt" -OutFile SHASUMS256.txt
+          if ((Get-Content SHASUMS256.txt) -notcontains "$nodeSha  win-x64/node.exe") { throw "$node is not the official node.exe of $nodeVersion" }
+          npm ci --ignore-scripts --prefix keyshroud
+          if ($LASTEXITCODE) { throw "npm ci failed" }
+          node keyshroud\scripts\build-standalone.mjs --package npm-package --out windows\package
+          if ($LASTEXITCODE) { throw "keyshroud.exe was not built" }
+          $exeSha = (Get-FileHash windows\package\bin\keyshroud.exe -Algorithm SHA256).Hash.ToLower()
+          "NODE_VERSION=$nodeVersion", "NODE_SHA256=$nodeSha", "EXE_SHA256=$exeSha" | Tee-Object -Append $env:GITHUB_ENV
       - name: Build the installer
         shell: pwsh
         run: |
@@ -50,31 +75,29 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { throw "Inno Setup did not install" } }
           & $iscc "/DVersion=$env:VERSION" windows\keyshroud.iss
           if ($LASTEXITCODE) { throw "iscc failed" }
-      - name: Install it, run it, remove it
+      - name: Upgrade from 0.16.1, run it without Node.js, upgrade it while it runs, remove it
         shell: pwsh
         run: |
-          $setup = "windows\out\keyshroud-$env:VERSION-setup.exe"
-          $p = Start-Process -Wait -PassThru $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-'
-          if ($p.ExitCode) { throw "setup exited $($p.ExitCode)" }
-          $bin = "$env:LOCALAPPDATA\Programs\keyshroud\bin"
-          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-          if ($userPath -notlike "*$bin*") { throw "the user PATH does not hold $bin" }
-          $got = & "$bin\keyshroud.cmd" --version
-          if ($got -ne $env:VERSION) { throw "keyshroud --version printed '$got'" }
-          & "$bin\keyshroud.cmd" status
-          if ($LASTEXITCODE) { throw "keyshroud status exited $LASTEXITCODE" }
-          $p = Start-Process -Wait -PassThru "$env:LOCALAPPDATA\Programs\keyshroud\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
-          if ($p.ExitCode) { throw "uninstall exited $($p.ExitCode)" }
-          Start-Sleep -Seconds 3
-          if (Test-Path "$bin\keyshroud.cmd") { throw "uninstall left keyshroud.cmd behind" }
-          if ([Environment]::GetEnvironmentVariable('Path', 'User') -like "*$bin*") { throw "uninstall left the PATH entry behind" }
+          .\windows\test-installer.ps1 -Setup "windows\out\keyshroud-$env:VERSION-setup.exe" -Version $env:VERSION -SmokeTest "$env:GITHUB_WORKSPACE\keyshroud\test\standalone-smoke.mjs"
       - name: Chocolatey package (the installer is inside it)
         shell: pwsh
         run: |
           $setup = "windows\out\keyshroud-$env:VERSION-setup.exe"
           Copy-Item $setup choco\tools\keyshroud-setup.exe
           $sha = (Get-FileHash $setup -Algorithm SHA256).Hash
-          (Get-Content choco\tools\VERIFICATION.txt) -creplace '@SHA256@', $sha -creplace 'VERSION', $env:VERSION | Set-Content choco\tools\VERIFICATION.txt
+          $text = Get-Content choco\tools\VERIFICATION.txt -Raw
+          $values = @{
+            '@SHA256@' = $sha; '@EXE_SHA256@' = $env:EXE_SHA256; '@NODE_SHA256@' = $env:NODE_SHA256
+            '@NODE_VERSION@' = $env:NODE_VERSION; '@TARBALL_INTEGRITY@' = $env:TARBALL_INTEGRITY
+            '@RUN_URL@' = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            'VERSION' = $env:VERSION
+          }
+          # VERSION goes last, so that it does not touch the names of the other placeholders.
+          foreach ($name in $values.Keys | Sort-Object { $_ -eq 'VERSION' }) { $text = $text.Replace($name, $values[$name]) }
+          Set-Content choco\tools\VERIFICATION.txt $text -NoNewline
+          # The package redistributes Node.js as well.
+          Add-Content choco\tools\LICENSE.txt "`nkeyshroud.exe contains Node.js, under this license:`n"
+          Get-Content windows\package\LICENSE-node.txt | Add-Content choco\tools\LICENSE.txt
           (Get-Content choco\keyshroud.nuspec) -replace '<version>.*</version>', "<version>$env:VERSION</version>" | Set-Content choco\keyshroud.nuspec
           choco pack choco\keyshroud.nuspec --outputdirectory windows\out
           if ($LASTEXITCODE) { throw "choco pack failed" }
@@ -83,8 +106,8 @@ jobs:
         run: |
           choco install keyshroud --version $env:VERSION --source "$PWD\windows\out;https://community.chocolatey.org/api/v2/" -y --no-progress
           if ($LASTEXITCODE) { throw "choco install failed" }
-          $got = & "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.cmd" --version
-          if ($got -ne $env:VERSION) { throw "keyshroud --version printed '$got'" }
+          $got = & "$env:LOCALAPPDATA\Programs\keyshroud\bin\keyshroud.exe" --version
+          if ($LASTEXITCODE -or $got -ne $env:VERSION) { throw "keyshroud --version printed '$got'" }
           choco uninstall keyshroud -y --no-progress
           if ($LASTEXITCODE) { throw "choco uninstall failed" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

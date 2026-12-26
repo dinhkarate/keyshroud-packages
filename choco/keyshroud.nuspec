@@ -20,12 +20,9 @@
 
 Works with Claude Code, Codex, Cursor, Cline, OpenCode, Gemini CLI, pi and MCP clients.
 
-This package installs the same files as `npm install -g keyshroud` for the current user and puts `keyshroud` on the PATH. It runs on Node.js (installed as a dependency).
+This package installs `keyshroud.exe` for the current user and puts `keyshroud` on the PATH. The executable is the npm package built into the official Node.js, so nothing else needs to be installed. 64-bit Windows only.
 
 Get started: `keyshroud add --env GH_TOKEN --item "GitHub token"`, then `keyshroud run -- gh auth status`. Docs: https://keyshroud.dev/docs/]]></description>
-    <dependencies>
-      <dependency id="nodejs-lts" version="18.19.0" />
-    </dependencies>
   </metadata>
   <files>
     <file src="tools\**" target="tools" />
