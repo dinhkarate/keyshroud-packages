@@ -1,6 +1,6 @@
 # Maintainer: dinhkarate <dinhkarate at users dot noreply dot github dot com>
 pkgname=keyshroud
-pkgver=0.16.1
+pkgver=0.17.0
 pkgrel=1
 pkgdesc="Let AI coding agents use your secrets without ever seeing them"
 arch=('any')
@@ -11,7 +11,7 @@ optdepends=('libsecret: keep the vault key in the desktop keyring'
             'bitwarden-cli: Vaultwarden or Bitwarden as the vault')
 source=("$pkgname-$pkgver.tgz::https://registry.npmjs.org/$pkgname/-/$pkgname-$pkgver.tgz")
 noextract=("$pkgname-$pkgver.tgz")
-sha256sums=('38e5818d50b54df46091d7e202c9ebcce00cb8e7cdc18ffdb8b21789006093d2')
+sha256sums=('4d4d4fb61d9448bb600bc57bf476d7d399e049c83c01d1854a4957a7dd30f078')
 
 package() {
   install -d "$pkgdir/usr/lib/$pkgname" "$pkgdir/usr/bin"

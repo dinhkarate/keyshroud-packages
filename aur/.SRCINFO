@@ -1,6 +1,6 @@
 pkgbase = keyshroud
 	pkgdesc = Let AI coding agents use your secrets without ever seeing them
-	pkgver = 0.16.1
+	pkgver = 0.17.0
 	pkgrel = 1
 	url = https://keyshroud.dev
 	arch = any
@@ -8,8 +8,8 @@ pkgbase = keyshroud
 	depends = nodejs>=18.19
 	optdepends = libsecret: keep the vault key in the desktop keyring
 	optdepends = bitwarden-cli: Vaultwarden or Bitwarden as the vault
-	noextract = keyshroud-0.16.1.tgz
-	source = keyshroud-0.16.1.tgz::https://registry.npmjs.org/keyshroud/-/keyshroud-0.16.1.tgz
-	sha256sums = 38e5818d50b54df46091d7e202c9ebcce00cb8e7cdc18ffdb8b21789006093d2
+	noextract = keyshroud-0.17.0.tgz
+	source = keyshroud-0.17.0.tgz::https://registry.npmjs.org/keyshroud/-/keyshroud-0.17.0.tgz
+	sha256sums = 4d4d4fb61d9448bb600bc57bf476d7d399e049c83c01d1854a4957a7dd30f078
 
 pkgname = keyshroud
