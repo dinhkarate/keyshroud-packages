@@ -38,8 +38,9 @@ Node.js does not have to be installed. x64-compatible Windows only, installed fo
 `%LOCALAPPDATA%\Programs\keyshroud`, on your PATH, without administrator rights. Open a new terminal
 after installing. It works from cmd, PowerShell and Git Bash.
 
-Upgrading does not close a running keyshroud (an MCP server, a lock timer): it keeps running the old
-version until it ends. Uninstalling while one runs leaves `bin\keyshroud.exe` (or a renamed
+Upgrading does not close a running keyshroud. An MCP server hands its requests to the new version from
+then on (one of 0.16.1 or older goes on as it is until your agent restarts), and a lock timer runs to
+its end. Uninstalling while one runs leaves `bin\keyshroud.exe` (or a renamed
 `bin\keyshroud-*.old`) behind: close your agents first, or delete the folder afterwards.
 
 The installer is not code-signed, so Windows SmartScreen may ask before running it; its SHA-256 is
@@ -54,8 +55,8 @@ Versions up to 0.16.1 of the installer and the Chocolatey package also need Node
 
 `.github/workflows/update.yml` runs every six hours. For a version of keyshroud on npm that has no
 release here, it builds `keyshroud.exe`, the Windows installer and the Chocolatey package on a
-Windows runner (installing, running and removing both, and upgrading the installer from 0.16.1 and
-while keyshroud runs), builds the `.deb` and installs it on Debian, attaches the
+Windows runner (installing, running and removing both, and upgrading the installer from 0.16.1, while
+keyshroud runs, and with a failure on the way), builds the `.deb` and installs it on Debian, attaches the
 files to a release, runs `scripts/update.sh` to point Nix, Scoop, the PKGBUILD and the winget
 manifest at the new tarball, and rebuilds the signed apt repository on GitHub Pages.
 `.github/workflows/test.yml` then installs from Nix, the PKGBUILD and Scoop.

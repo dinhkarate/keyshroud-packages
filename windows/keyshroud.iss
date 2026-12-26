@@ -41,19 +41,6 @@ WizardStyle=modern
 [Files]
 Source: "package\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
-[InstallDelete]
-; What the installer up to 0.16.1 put there and this one does not. Only when such an install is
-; found, so that nothing of the user's is deleted from a directory given with /DIR.
-Type: filesandordirs; Name: "{app}\dist"; Check: IsScriptInstall
-Type: filesandordirs; Name: "{app}\extensions"; Check: IsScriptInstall
-Type: files; Name: "{app}\src\*.ts"; Check: IsScriptInstall
-Type: files; Name: "{app}\src\touchid.swift"; Check: IsScriptInstall
-Type: files; Name: "{app}\src\keyshroud.icns"; Check: IsScriptInstall
-Type: files; Name: "{app}\CHANGELOG.md"; Check: IsScriptInstall
-Type: files; Name: "{app}\README.md"; Check: IsScriptInstall
-Type: files; Name: "{app}\SECURITY.md"; Check: IsScriptInstall
-Type: files; Name: "{app}\bin\keyshroud.cmd"; Check: IsScriptInstall
-
 [UninstallDelete]
 Type: files; Name: "{app}\bin\keyshroud-*.old"
 
@@ -91,11 +78,6 @@ begin
     exit;
   Delete(Paths, P, Length(Dir) + 1);
   RegWriteExpandStringValue(HKEY_CURRENT_USER, EnvKey, 'Path', Paths);
-end;
-
-function IsScriptInstall: Boolean;
-begin
-  Result := ScriptInstall;
 end;
 
 { Windows cannot overwrite or delete a running executable (an MCP server, a lock timer), but it
@@ -140,11 +122,32 @@ begin
   end;
 end;
 
+{ What the installer up to 0.16.1 put there and this one does not. Not in [InstallDelete], which runs
+  before the new files are copied: an upgrade that fails leaves the old version working. }
+procedure DeleteScriptInstall;
+var
+  App: string;
+begin
+  App := ExpandConstant('{app}\');
+  DeleteFile(App + 'bin\keyshroud.cmd');
+  DelTree(App + 'dist', True, True, True);
+  DelTree(App + 'extensions', True, True, True);
+  DelTree(App + 'src\*.ts', False, True, False);
+  DeleteFile(App + 'src\touchid.swift');
+  DeleteFile(App + 'src\keyshroud.icns');
+  DeleteFile(App + 'CHANGELOG.md');
+  DeleteFile(App + 'README.md');
+  DeleteFile(App + 'SECURITY.md');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
   begin
     Installed := True;
+    { Only when one was found, so that nothing of the user's goes from a directory given with /DIR. }
+    if ScriptInstall then
+      DeleteScriptInstall;
     DeleteRenamedExecutables;
     AddToPath(ExpandConstant('{app}\bin'));
   end;

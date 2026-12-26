@@ -1,5 +1,5 @@
 # Tests a freshly built installer on a throwaway Windows runner: upgrade from 0.16.1, use without
-# Node.js, upgrade while keyshroud runs, uninstall. It installs for the current user.
+# Node.js, upgrades that fail, upgrade while keyshroud runs, uninstall. It installs for the current user.
 param(
   [Parameter(Mandatory)][string]$Setup,
   [Parameter(Mandatory)][string]$Version,
@@ -21,6 +21,15 @@ function Confirm-Version {
   $got = & $exe --version
   if ($LASTEXITCODE -or $got -ne $Version) { throw "keyshroud --version printed '$got' (exit $LASTEXITCODE)" }
 }
+# Setup cannot replace the last file it installs: it gives up and undoes what it did.
+function Start-FailingSetup($file) {
+  $held = [IO.File]::Open("$app\src\keyshroud.ico", 'Open', 'Read', 'None')
+  try {
+    $p = Start-Process -Wait -PassThru $file -ArgumentList '/SP-', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'
+    if (-not $p.ExitCode) { throw "$file did not fail" }
+    Write-Host "Setup gave up with exit code $($p.ExitCode)"
+  } finally { $held.Dispose() }
+}
 function Get-Renamed { @(Get-ChildItem $bin -Filter 'keyshroud-*.old') }
 
 Write-Host '== install 0.16.1, then this version over it'
@@ -29,6 +38,12 @@ Invoke-WebRequest -UseBasicParsing 'https://github.com/dinhkarate/keyshroud-pack
 if ((Get-FileHash $previous -Algorithm SHA256).Hash -ne 'E0260A3F1D5EC9F9547DBBF0F13E73A13760D3044C948836B36071AE571453EC') { throw 'the 0.16.1 installer has another hash' }
 Install (Resolve-Path $previous).Path
 if (-not (Test-Path "$bin\keyshroud.cmd")) { throw '0.16.1 did not install' }
+Write-Host '== an upgrade that fails leaves 0.16.1 working'
+Start-FailingSetup (Resolve-Path $Setup).Path
+if (Test-Path $exe) { throw 'the failed upgrade left keyshroud.exe' }
+& "$bin\keyshroud.cmd" status
+if ($LASTEXITCODE) { throw "keyshroud.cmd exited $LASTEXITCODE after a failed upgrade" }
+Write-Host '== and one that does not replaces it'
 Install (Resolve-Path $Setup).Path
 
 $files = Get-ChildItem $app -Recurse -File | ForEach-Object { $_.FullName.Substring($app.Length + 1) }
@@ -57,6 +72,11 @@ try {
 } finally {
   $env:Path = $oldPath
 }
+
+Write-Host '== an upgrade that fails leaves this version working'
+Start-FailingSetup (Resolve-Path $Setup).Path
+Confirm-Version
+if ((Get-Renamed).Count) { throw "the failed upgrade left: $(Get-Renamed)" }
 
 Write-Host '== upgrade while keyshroud mcp runs'
 $psi = [Diagnostics.ProcessStartInfo]::new($exe, 'mcp')
