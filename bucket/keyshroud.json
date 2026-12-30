@@ -1,5 +1,5 @@
 {
-    "version": "0.17.1",
+    "version": "0.18.0",
     "description": "Let AI coding agents use your secrets without ever seeing them",
     "homepage": "https://keyshroud.dev",
     "license": "MIT",
@@ -10,8 +10,8 @@
             "nodejs"
         ]
     },
-    "url": "https://registry.npmjs.org/keyshroud/-/keyshroud-0.17.1.tgz",
-    "hash": "cd7a71460f20c85884408dd7e63b72ffa3f666d15d1ea498d77c4683b9c20705",
+    "url": "https://registry.npmjs.org/keyshroud/-/keyshroud-0.18.0.tgz",
+    "hash": "0d80fcbb4b65165bd68984403476ccbbcd4b9f98772792cce730b58b46dcb035",
     "extract_dir": "package",
     "pre_install": "Set-Content -Path \"$dir\\keyshroud.cmd\" -Value '@node \"%~dp0dist\\cli.js\" %*' -Encoding Ascii",
     "bin": "keyshroud.cmd",
